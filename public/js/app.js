@@ -4,6 +4,17 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const AVATARS = ['🐶', '🐱', '🦊', '🐼', '🐸', '🐵', '🦄', '🐙', '🦖', '🐧', '🐯', '🐨', '🤖', '👽', '🎃', '🤠'];
+const SVG = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  reverse: SVG('<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>'),
+  telephone: SVG('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>'),
+  guess: SVG('<path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/><path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>'),
+  dub: SVG('<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>'),
+  whatword: SVG('<path d="M2 12h2l2-6 3 12 3-9 2 6 2-3h6"/>'),
+  arrow: SVG('<path d="M5 12h13m-5-6 6 6-6 6"/>'),
+  leave: SVG('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+  mic: SVG('<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>'),
+};
 const MODE_INFO = {
   reverse:   { icon: '🔄', color: 'violet', desc: 'Um grava, todos ouvem de trás para frente e tentam imitar. Depois a imitação é invertida de novo!' },
   telephone: { icon: '📞', color: 'pink', desc: 'A frase passa de boca em boca, só por áudio. No fim, veja como ela se transformou.' },
@@ -11,6 +22,8 @@ const MODE_INFO = {
   dub:       { icon: '🎭', color: 'orange', desc: 'Grave com uma voz maluca de verdade: robô, monstro, bebê, locutor... Adivinhem e deem estrelas.' },
   whatword:  { icon: '❓', color: 'lime', desc: 'A palavra vem distorcida: acelerada, lenta, invertida, robótica... Quem descobre primeiro?' },
 };
+
+const MODE_NAMES = { reverse: 'Áudio Invertido', telephone: 'Telefone Sem Fio', guess: 'Repete e Adivinha', dub: 'Dublagem Maluca', whatword: 'Que Palavra É Essa?' };
 
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('di_session') || 'null'); } catch (e) { return null; } },
@@ -32,6 +45,7 @@ const socket = io({ reconnectionDelayMax: 3000 });
 
 socket.on('connect', () => {
   setNet(true);
+  Abertura.conectou();
   const sess = store.get();
   if (sess) {
     socket.emit('rejoin', sess, (r) => {
@@ -107,6 +121,22 @@ async function playEl(btn) {
   btn.classList.add('played');
 }
 
+/** Barras paradas (forma de onda estilizada) nos botões que ainda não tocaram. */
+function idleBars(root) {
+  root.querySelectorAll('.play canvas').forEach((cv) => {
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = getComputedStyle(cv).color;
+    g.globalAlpha = 0.45;
+    const n = 20, w = cv.width / n;
+    for (let i = 0; i < n; i++) {
+      const h = Math.max(3, (0.25 + 0.55 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6))) * cv.height);
+      g.fillRect(i * w + 1, (cv.height - h) / 2, w - 2, h);
+    }
+    g.globalAlpha = 1;
+  });
+}
+
 function drawBars(cv, an) {
   if (!cv) return;
   const g = cv.getContext('2d');
@@ -150,7 +180,7 @@ function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para g
     <div class="rec">
       <canvas class="wave" width="600" height="90"></canvas>
       <div class="rec-time"><span class="t">0,0</span> / ${maxSec}s</div>
-      <button class="mic" aria-label="Gravar"><span class="mic-i">🎙️</span></button>
+      <button class="mic" aria-label="Gravar">${ICON.mic}<span class="stop"></span></button>
       <div class="rec-hint">${esc(hint)}</div>
       <div class="rec-review hidden">
         <div class="previews"></div>
@@ -206,6 +236,7 @@ function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para g
     await new Promise((r) => setTimeout(r, 20));
     result = process(samples);
     $('.previews', box).innerHTML = result.previews.map(([label, x]) => playBtn(x, label)).join('');
+    idleBars(box);
     review.classList.remove('hidden');
     mic.classList.add('hidden');
     hintEl.textContent = 'Escute antes de enviar.';
@@ -241,7 +272,7 @@ function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para g
 function render() {
   const app = $('#app');
   if (!S) {
-    if (mainKey !== 'home') { mainKey = 'home'; app.innerHTML = homeHTML(); bindHome(); }
+    if (mainKey !== 'home') { mainKey = 'home'; app.innerHTML = homeHTML(); bindHome(); Mascote.acorda(app); }
     return;
   }
   const g = S.game;
@@ -252,6 +283,8 @@ function render() {
     mainKey = key;
     app.innerHTML = shellHTML();
     bindShell();
+    Mascote.acorda(app);
+    idleBars(app);
     window.scrollTo(0, scroll);
   } else {
     updateLive();
@@ -265,32 +298,40 @@ function homeHTML() {
   const code = new URLSearchParams(location.search).get('sala') || '';
   const av = prof.avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)];
   return `
+  <div class="home__marca"><i></i>desafio invertido</div>
   <section class="home">
     <div class="logo">
-      <div class="logo-wave">${'<i></i>'.repeat(9)}</div>
-      <h1><span>DESAFIO</span><span class="flip">INVERTIDO</span></h1>
-      <p>O party game de áudio mais caótico da internet 🎙️🔄</p>
+      <div class="selo-topo"><b></b>Party game de áudio · 2 a 8 pessoas</div>
+      <h1 aria-label="Desafio Invertido">
+        <span class="linha"><span>Desafio</span></span>
+        <span class="linha"><span><span class="flip">Invertido</span></span></span>
+        <img class="adesivo adesivo--raio" src="img/m/adesivo-raio.webp" alt="" width="244" height="360">
+      </h1>
+      <p>Ouça ao contrário, imite, distorça e adivinhe. Cada um no seu celular, tudo ao vivo, sem cadastro.</p>
+      <div class="mode-pills">
+        ${Object.entries(MODE_INFO).map(([k]) => `<span class="mode-pill"><span class="ic">${ICON[k]}</span>${esc(MODE_NAMES[k])}</span>`).join('')}
+      </div>
     </div>
-    <div class="card">
-      <label class="lbl">Seu apelido</label>
-      <input id="name" maxlength="18" placeholder="Ex.: Rei do Grave" value="${esc(prof.name || '')}" autocomplete="nickname">
-      <label class="lbl">Avatar</label>
-      <div class="avatars">${AVATARS.map((a) => `<button class="av-pick ${a === av ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
-      ${code ? `
-        <button class="btn primary big" id="joinBtn">Entrar na sala ${esc(code.toUpperCase())}</button>
-        <input id="code" type="hidden" value="${esc(code)}">
-        <button class="btn link" id="createBtn">ou criar uma sala nova</button>` : `
-        <button class="btn primary big" id="createBtn">🎉 Criar sala</button>
-        <div class="or"><span>ou entre com um código</span></div>
-        <div class="join-row">
-          <input id="code" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off">
-          <button class="btn secondary" id="joinBtn">Entrar</button>
-        </div>`}
+    <div class="entrar-wrap">
+      ${Mascote.html('cintura', '', { alt: 'O mascote do jogo, espiando por cima do cartão' })}
+      <div class="card">
+        <label class="lbl" for="name">Seu apelido</label>
+        <input id="name" maxlength="18" placeholder="Ex.: Rei do Grave" value="${esc(prof.name || '')}" autocomplete="nickname">
+        <label class="lbl">Avatar</label>
+        <div class="avatars">${AVATARS.map((a) => `<button class="av-pick ${a === av ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div>
+        ${code ? `
+          <button class="btn primary big" id="joinBtn">Entrar na sala ${esc(code.toUpperCase())} ${ICON.arrow}</button>
+          <input id="code" type="hidden" value="${esc(code)}">
+          <div class="center"><button class="btn link" id="createBtn">ou criar uma sala nova</button></div>` : `
+          <button class="btn primary big" id="createBtn">Criar sala ${ICON.arrow}</button>
+          <div class="or"><span>ou entre com um código</span></div>
+          <div class="join-row">
+            <input id="code" maxlength="5" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off">
+            <button class="btn secondary" id="joinBtn">Entrar</button>
+          </div>`}
+      </div>
+      <p class="foot">Sem cadastro e sem instalar nada.</p>
     </div>
-    <div class="modes-preview">
-      ${Object.entries(MODE_INFO).map(([k, m]) => `<div class="mp mp-${m.color}"><b>${m.icon}</b></div>`).join('')}
-    </div>
-    <p class="foot">Sem cadastro. Junte 2 a 8 amigos, cada um no seu celular.</p>
   </section>`;
 }
 
@@ -332,13 +373,13 @@ function bindHome() {
 function shellHTML() {
   const g = S.game;
   let title = 'Lobby';
-  if (S.phase === 'game') title = `${MODE_INFO[g.mode].icon} ${S.modes[g.mode].name} · rodada ${g.roundNum}/${g.totalRounds}`;
-  if (S.phase === 'final') title = '🏆 Resultado final';
+  if (S.phase === 'game') title = `${S.modes[g.mode].name} <em>· rodada ${g.roundNum}/${g.totalRounds}</em>`;
+  if (S.phase === 'final') title = 'Resultado final';
   return `
   <header class="top">
     <button class="code-pill" id="codePill" title="Copiar convite">Sala <b>${S.code}</b></button>
-    <div class="top-title">${esc(title)}</div>
-    <button class="icon-btn" id="leaveBtn" title="Sair da sala">🚪</button>
+    <div class="top-title">${title}</div>
+    <button class="icon-btn" id="leaveBtn" title="Sair da sala" aria-label="Sair da sala">${ICON.leave}</button>
   </header>
   <div class="timer ${S.phase === 'game' && g.deadline ? '' : 'hidden'}"><i id="timerBar"></i><span id="timerTxt"></span></div>
   <main class="main">${S.phase === 'lobby' ? lobbyHTML() : S.phase === 'final' ? finalHTML() : gameHTML()}</main>
@@ -350,7 +391,7 @@ function playersHTML() {
   return sorted.map((p) => `
     <div class="pl ${p.connected ? '' : 'off'} st-${p.status.key} ${p.id === S.me.id ? 'me' : ''}">
       <span class="av">${p.avatar}</span>
-      <span class="nm">${esc(p.name)}${p.id === S.hostId ? ' 👑' : ''}</span>
+      <span class="nm">${esc(p.name)}${p.id === S.hostId ? '<span class="host-tag">anfitrião</span>' : ''}</span>
       <span class="st">${esc(p.status.label)}</span>
       ${S.phase !== 'lobby' ? `<span class="sc">${p.score}</span>` : ''}
       ${S.isHost && S.phase === 'lobby' && p.id !== S.me.id ? `<button class="kick" data-kick="${p.id}" title="Remover">✕</button>` : ''}
@@ -420,16 +461,17 @@ function lobbyHTML() {
       <div class="small">Código da sala</div>
       <div class="big-code">${S.code}</div>
       <div class="row">
-        <a class="btn wa" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn wa" href="${wa}" target="_blank" rel="noopener">Chamar no WhatsApp</a>
         <button class="btn ghost" id="copyBtn">Copiar link</button>
       </div>
+      ${Mascote.html('oi')}
     </div>
 
-    <h2 class="h">Modo de jogo ${S.isHost ? '' : '<small>(o anfitrião escolhe)</small>'}</h2>
+    <h2 class="h">Escolha o <span class="cor">modo</span>${S.isHost ? '' : '<small>O anfitrião escolhe o modo.</small>'}</h2>
     <div class="modes">
       ${Object.entries(S.modes).map(([k, m]) => `
         <button class="mode mode-${MODE_INFO[k].color} ${S.mode === k ? 'on' : ''}" data-mode="${k}" ${S.isHost ? '' : 'disabled'}>
-          <span class="mi">${MODE_INFO[k].icon}</span>
+          <span class="mi">${ICON[k]}</span>
           <span class="mt">${esc(m.name)}</span>
           <span class="md">${esc(MODE_INFO[k].desc)}</span>
         </button>`).join('')}
@@ -437,7 +479,7 @@ function lobbyHTML() {
 
     ${S.isHost ? `
     <details class="card settings">
-      <summary>⚙️ Configurar partida</summary>
+      <summary>Configurar partida</summary>
       <div class="grid">
         <label>Voltas<select data-set="rounds">${[1, 2, 3].map((v) => `<option ${s.rounds === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label>Gravação máx. (s)<select data-set="recordSec">${[5, 8, 10, 12, 15].map((v) => `<option ${s.recordSec === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -450,8 +492,8 @@ function lobbyHTML() {
       </div>
     </details>
     <button class="btn primary big" id="startBtn" ${n < min ? 'disabled' : ''}>
-      ${n < min ? `Esperando jogadores (${n}/${min})` : '▶ Começar partida'}
-    </button>` : `<div class="card wait-host"><div class="dots"><i></i><i></i><i></i></div>Esperando o anfitrião começar...</div>`}
+      ${n < min ? `Esperando jogadores (${n}/${min})` : `Começar partida ${ICON.arrow}`}
+    </button>` : `<div class="card wait-host">${Mascote.html('frente')}<div><div class="dots"><i></i><i></i><i></i></div><p style="margin-top:10px">Esperando o anfitrião começar a partida.</p></div></div>`}
   </section>`;
 }
 
@@ -487,11 +529,11 @@ function effectBadge(name) {
 }
 
 function secretHTML(sec, title = 'Sua frase secreta') {
-  return `<div class="secret"><div class="small">${esc(title)}</div><div class="secret-text">“${esc(sec.text)}”</div></div>`;
+  return `<div class="secret"><img class="adesivo" src="img/m/adesivo-cronometro.webp" alt="" width="295" height="360"><div class="small">${esc(title)}</div><div class="secret-text">“${esc(sec.text)}”</div></div>`;
 }
 
 function waitingHTML(text) {
-  return `<div class="card waiting"><div class="eq">${'<i></i>'.repeat(5)}</div><p>${text}</p><div class="small" id="progress"></div></div>`;
+  return `<div class="card waiting">${Mascote.html('frente')}<p>${text}</p><div class="eq">${'<i></i>'.repeat(5)}</div><div class="small" id="progress"></div></div>`;
 }
 
 function hostBar() {
@@ -499,8 +541,8 @@ function hostBar() {
   const g = S.game;
   return `<div class="host-bar">
     ${g.phase === 'reveal'
-      ? `<button class="btn primary" id="nextBtn">${g.roundNum >= g.totalRounds ? '🏆 Ver resultado final' : 'Próxima rodada →'}</button>`
-      : '<button class="btn ghost small" id="skipBtn">Pular fase ⏭</button>'}
+      ? `<button class="btn primary" id="nextBtn">${g.roundNum >= g.totalRounds ? 'Ver resultado final' : 'Próxima rodada'} ${ICON.arrow}</button>`
+      : '<button class="btn ghost small" id="skipBtn">Pular fase</button>'}
     <button class="btn ghost small" id="endBtn">Encerrar partida</button>
   </div>`;
 }
@@ -666,10 +708,12 @@ function revealHTML() {
       ${playBtn(g.audio, g.mode === 'guess' ? 'Ouvir de novo' : 'Com efeito')}
       ${g.original && g.original !== g.audio ? playBtn(g.original, 'Sem efeito (original)') : ''}</div>`);
   }
+  const mine = res.find((x) => x.pid === S.me.id);
+  const feliz = g.speakerId === S.me.id || (mine && (mine.verdict === 'first' || mine.verdict === 'right'));
   return `<section class="stage reveal">
-    <div class="turn">🎉 Revelação!</div>
-    ${secretHTML(g.secret, sp.name + ' falou')}
-    <button class="btn secondary" id="playAll">▶ Tocar tudo em sequência</button>
+    <div class="turn">Revelação</div>
+    <div class="rv-head">${Mascote.html('oi', '', { feliz })}${secretHTML(g.secret, sp.name + ' falou')}</div>
+    <button class="btn secondary" id="playAll">Tocar tudo em sequência ${ICON.arrow}</button>
     ${items.join('')}
     <div class="rv-step"><div class="rv-h">Respostas</div>
       ${res.length ? res.map((x) => `
@@ -703,9 +747,9 @@ function telephoneHTML() {
       : '<div class="tl-card last"><div class="small">O último não escreveu a tempo 😅</div></div>');
     const pts = g.results.list.map((x) => `${chip(x.pid)} <b>+${x.points}</b>`).join(' ');
     return `<section class="stage reveal tel">
-      <div class="turn">📞 Como a mensagem chegou</div>
+      <div class="turn">Como a mensagem chegou</div>
       <div class="similar"><div class="meter"><i style="width:${g.similarity}%"></i></div><b>${g.similarity}%</b> da frase original preservada</div>
-      <button class="btn secondary" id="playAll">▶ Tocar a corrente inteira</button>
+      <button class="btn secondary" id="playAll">Tocar a corrente inteira ${ICON.arrow}</button>
       <div class="timeline">${steps.join('<div class="tl-arrow">↓</div>')}</div>
       <div class="small center">${pts}</div>
     </section>`;
@@ -739,10 +783,11 @@ function finalHTML() {
   const pod = (p, place, h) => p ? `<div class="pod p${place}"><div class="av">${p.avatar}</div><div class="nm">${esc(p.name)}</div><div class="bar" style="height:${h}px"><b>${place}º</b><span>${p.score}</span></div></div>` : '';
   return `<section class="final">
     <div class="confetti">${Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${-(i % 7) * 0.5}s"></i>`).join('')}</div>
-    <div class="champ">🏆 ${esc(a?.name || '')} venceu!</div>
+    ${Mascote.html('pulo', '', { feliz: true })}
+    <div class="champ">${esc(a?.name || '')} <span class="cor">venceu</span></div>
     <div class="podium">${pod(b, 2, 90)}${pod(a, 1, 130)}${pod(c, 3, 60)}</div>
     <ol class="rank">${rank.map((p) => `<li>${p.avatar} ${esc(p.name)} <b>${p.score} pts</b></li>`).join('')}</ol>
-    ${S.isHost ? '<button class="btn primary big" id="againBtn">🔁 Jogar de novo</button>' : '<p class="center small">O anfitrião pode começar outra partida.</p>'}
+    ${S.isHost ? `<button class="btn primary big" id="againBtn">Jogar de novo ${ICON.arrow}</button>` : '<p class="center small">O anfitrião pode começar outra partida.</p>'}
   </section>`;
 }
 
@@ -750,6 +795,16 @@ function bindFinal() {
   const b = $('#againBtn');
   if (b) b.onclick = () => emit('lobby');
 }
+
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const b = e.target.closest?.('.btn.primary:not(:disabled), .mode:not(:disabled), .play.big');
+  document.querySelectorAll('[data-mascote]').forEach((m) => {
+    if (m.closest('.final') || m.dataset.fixo) return;
+    if (!m.dataset.inicial) m.dataset.inicial = m.querySelector('.rosto').classList.contains('is-feliz') ? '1' : '0';
+    Mascote.feliz(m, !!b || m.dataset.inicial === '1');
+  });
+});
 
 // liberar o microfone ao sair da aba por muito tempo não é necessário; o navegador cuida
 render();

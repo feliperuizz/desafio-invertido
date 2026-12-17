@@ -5,21 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
   <title>Desafio Invertido</title>
   <meta name="description" content="Party game de áudio: ouça ao contrário, imite, distorça e adivinhe com os amigos.">
-  <meta name="theme-color" content="#1b0b3a">
-  <meta property="og:title" content="Desafio Invertido 🎙️🔄">
-  <meta property="og:description" content="Entra na minha sala! Party game de áudio com áudio invertido, telefone sem fio e vozes malucas.">
+  <meta name="theme-color" content="#050506">
+  <meta property="og:title" content="Desafio Invertido">
+  <meta property="og:description" content="Entra na minha sala. Party game de áudio com áudio invertido, telefone sem fio e vozes malucas.">
   <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <style>html,body{background:#050506;color:#e8ebf5}</style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,900&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="img/m/mascote-cintura-520.webp">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
-  <div class="bg"><i></i><i></i><i></i></div>
+  <!-- abertura: dois selos com o mascote pipocam e saem rolando, e a frase se decifra enquanto a página carrega -->
+  <div class="carregando" data-carregando aria-hidden="true">
+    <div class="carregando__miolo">
+      <span class="selo selo--a">
+        <svg viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="98" fill="#fff"/>
+          <g transform="rotate(-9 100 104)">
+            <rect x="57" y="32" width="86" height="140" rx="23" fill="#2b47ff"/>
+            <rect x="65" y="40" width="70" height="116" rx="15" fill="#06080d"/>
+            <ellipse cx="88" cy="82" rx="8" ry="10.5" fill="#eefbff"/><ellipse cx="112" cy="82" rx="8" ry="10.5" fill="#eefbff"/>
+            <ellipse cx="89.5" cy="84.5" rx="3.8" ry="5.2" fill="#0a0e1c"/><ellipse cx="113.5" cy="84.5" rx="3.8" ry="5.2" fill="#0a0e1c"/>
+            <ellipse cx="100" cy="112" rx="9" ry="11" fill="#eefbff"/>
+          </g>
+        </svg>
+      </span>
+      <p class="carregando__frase" data-frase><span data-dec>Bora</span> <span class="cor" data-dec>jogar</span></p>
+      <span class="selo selo--b">
+        <svg viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="98" fill="#fff"/>
+          <g transform="rotate(8 100 104)">
+            <rect x="57" y="32" width="86" height="140" rx="23" fill="#2b47ff"/>
+            <rect x="65" y="40" width="70" height="116" rx="15" fill="#06080d"/>
+            <path d="M80 84 Q88 74 96 84M104 84 Q112 74 120 84" fill="none" stroke="#eefbff" stroke-width="5" stroke-linecap="round"/>
+            <path d="M84 101 Q100 108 116 99 Q114 122 100 123 Q86 122 84 101Z" fill="#eefbff"/>
+          </g>
+        </svg>
+      </span>
+    </div>
+  </div>
+
+  <div class="bg"></div>
   <div class="net">Reconectando...</div>
   <div id="app"></div>
   <div id="toasts"></div>
   <script src="/socket.io/socket.io.min.js"></script>
-  <script src="js/audio.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/mascote.js?v=2"></script>
+  <script src="js/abertura.js?v=2"></script>
+  <script src="js/audio.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>
