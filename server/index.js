@@ -20,6 +20,7 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'microphone=(self)');
   next();
 });
+app.get('/api/words', (req, res) => res.json(require('./words').POOLS));
 app.get('/health', (req, res) => res.json({ ok: true, rooms: G.rooms.size }));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   maxAge: '1h',

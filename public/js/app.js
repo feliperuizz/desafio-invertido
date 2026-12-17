@@ -174,8 +174,8 @@ async function playSequence(buttons) {
  * Monta o gravador num container. process(samples) devolve { audio, original?, previews: [[rótulo, samples]] }.
  * onSend(result) envia ao servidor.
  */
-function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para gravar' }) {
-  const maxSec = S.settings.recordSec;
+function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para gravar', maxSec: ms }) {
+  const maxSec = ms || S.settings.recordSec;
   box.innerHTML = `
     <div class="rec">
       <canvas class="wave" width="600" height="90"></canvas>
@@ -270,6 +270,7 @@ function mountRecorder(box, { process, onSend, hint = 'Toque no microfone para g
 // ------------------------------------------------------------------ telas
 
 function render() {
+  if (window.Local?.active) return;
   const app = $('#app');
   if (!S) {
     if (mainKey !== 'home') { mainKey = 'home'; app.innerHTML = homeHTML(); bindHome(); Mascote.acorda(app); }
@@ -330,6 +331,7 @@ function homeHTML() {
             <button class="btn secondary" id="joinBtn">Entrar</button>
           </div>`}
       </div>
+      <button class="btn ghost big" id="localBtn" style="margin-top:12px">Jogar local · um celular só</button>
       <p class="foot">Sem cadastro e sem instalar nada.</p>
     </div>
   </section>`;
@@ -360,6 +362,7 @@ function bindHome() {
     }
   };
   $('#createBtn').onclick = (e) => go('create', {}, e.currentTarget);
+  $('#localBtn').onclick = () => Local.start();
   $('#joinBtn').onclick = (e) => {
     const code = $('#code').value.trim().toUpperCase();
     if (code.length < 5) { toast('Digite o código de 5 letras da sala.'); return; }
