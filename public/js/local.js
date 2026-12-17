@@ -41,7 +41,7 @@ const Local = (() => {
       <button class="icon-btn" id="lxBtn" aria-label="Sair">${ICON.leave}</button></header>
       <main class="main" style="padding-top:24px">${html}</main>
       ${L.phase !== 'setup' ? `<aside class="players">${scoreHTML()}</aside>` : ''}`;
-    document.getElementById('lxBtn').onclick = () => { if (L.phase === 'setup' || confirm('Sair do jogo local?')) exit(); };
+    document.getElementById('lxBtn').onclick = async () => { if (L.phase === 'setup' || await ask('Sair do jogo local?', 'Sair')) exit(); };
     bind?.();
     Mascote.acorda(app());
     idleBars(app());

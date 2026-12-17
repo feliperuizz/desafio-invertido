@@ -452,3 +452,11 @@ body.offline .net { transform: none; }
 .secret.free input { margin-top: 18px; background: var(--branco); color: var(--preto); border-color: var(--branco); text-align: center; font-weight: 600; }
 .secret.free input::placeholder { color: #7b7f95; }
 .secret.free input:focus { background: var(--branco); border-color: var(--preto); }
+
+/* pop-up de confirmação próprio */
+.ask { position: fixed; inset: 0; z-index: 450; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--preto) 72%, transparent); animation: aparece-fundo .2s var(--ease); }
+.ask.out { opacity: 0; transition: opacity .2s; }
+.ask__box { width: min(100%, 400px); text-align: center; animation: pop .35s var(--mola); }
+.ask__box p { font: 900 20px/1.15 var(--display); font-stretch: var(--largo); text-transform: uppercase; color: var(--branco); margin-bottom: 22px; }
+.ask__box .row .btn { flex: 1; }
+@keyframes aparece-fundo { from { opacity: 0; } }

@@ -87,6 +87,22 @@ async function getAudio(aid) {
 
 // ------------------------------------------------------------------ util de UI
 
+/** Pop-up de confirmação próprio (o confirm() do navegador congela o cursor do site). */
+function ask(msg, ok = 'Confirmar') {
+  return new Promise((resolve) => {
+    const d = document.createElement('div');
+    d.className = 'ask';
+    d.innerHTML = `<div class="ask__box card" role="dialog" aria-modal="true"><p>${esc(msg)}</p>
+      <div class="row"><button class="btn ghost" data-no>Cancelar</button><button class="btn primary" data-yes>${esc(ok)}</button></div></div>`;
+    const done = (v) => { d.classList.add('out'); setTimeout(() => d.remove(), 200); removeEventListener('keydown', key); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    d.onclick = (e) => { if (e.target === d || e.target.closest('[data-no]')) done(false); else if (e.target.closest('[data-yes]')) done(true); };
+    addEventListener('keydown', key);
+    document.body.append(d);
+    d.querySelector('[data-yes]').focus();
+  });
+}
+
 function toast(msg) {
   const t = document.createElement('div');
   t.className = 'toast';
@@ -404,7 +420,7 @@ function playersHTML() {
 function bindShell() {
   $('#codePill').onclick = share;
   $('#leaveBtn').onclick = async () => {
-    if (!confirm('Sair da sala?')) return;
+    if (!(await ask('Sair da sala?', 'Sair'))) return;
     await emit('leave');
     store.clear();
     S = null;
@@ -419,7 +435,7 @@ function bindShell() {
 }
 
 function bindPlayers() {
-  document.querySelectorAll('[data-kick]').forEach((b) => b.onclick = () => confirm('Remover este jogador?') && emit('kick', { pid: b.dataset.kick }));
+  document.querySelectorAll('[data-kick]').forEach((b) => b.onclick = async () => (await ask('Remover este jogador da sala?', 'Remover')) && emit('kick', { pid: b.dataset.kick }));
 }
 
 /** Atualiza só o que muda sem trocar de tela (lista de jogadores, progresso). */
@@ -668,8 +684,8 @@ function answerFormHTML(label, stars = false) {
 function bindGame() {
   const g = S.game;
   const n = $('#nextBtn'); if (n) n.onclick = () => emit('next');
-  const sk = $('#skipBtn'); if (sk) sk.onclick = () => confirm('Encerrar esta fase agora?') && emit('next');
-  const en = $('#endBtn'); if (en) en.onclick = () => confirm('Encerrar a partida e voltar ao lobby?') && emit('lobby');
+  const sk = $('#skipBtn'); if (sk) sk.onclick = async () => (await ask('Encerrar esta fase agora?', 'Pular')) && emit('next');
+  const en = $('#endBtn'); if (en) en.onclick = async () => (await ask('Encerrar a partida e voltar ao lobby?', 'Encerrar')) && emit('lobby');
   const rr = $('#rerollBtn'); if (rr) rr.onclick = () => emit('reroll');
   const seq = $('#playAll'); if (seq) seq.onclick = () => playSequence([...document.querySelectorAll('.reveal .play')]);
 
@@ -708,7 +724,7 @@ function bindGame() {
     f.onsubmit = async (e) => {
       e.preventDefault();
       const text = $('#answerText').value.trim();
-      if (!text && !confirm('Enviar sem resposta?')) return;
+      if (!text && !(await ask('Enviar sem resposta?', 'Enviar'))) return;
       f.querySelector('button.primary').disabled = true;
       const r = await emit('answer', { text, rating });
       if (!r.ok) f.querySelector('button.primary').disabled = false;
