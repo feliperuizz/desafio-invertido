@@ -447,3 +447,8 @@ body.offline .net { transform: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .carregando { display: none; }
 }
+
+/* tema livre: o campo de escrever dentro do cartão azul */
+.secret.free input { margin-top: 18px; background: var(--branco); color: var(--preto); border-color: var(--branco); text-align: center; font-weight: 600; }
+.secret.free input::placeholder { color: #7b7f95; }
+.secret.free input:focus { background: var(--branco); border-color: var(--preto); }

@@ -6,7 +6,7 @@
  * só entram na visão de quem pode vê-los; o download de áudio confere essa mesma lista (player.allowed).
  */
 const crypto = require('crypto');
-const { pick } = require('./words');
+const { pick, freeSecret, setFreeText, THEMES } = require('./words');
 
 const MAX_PLAYERS = 8; // a arquitetura não depende disso; é só um limite de sala
 const MAX_AUDIO_BYTES = 1.5 * 1024 * 1024;
@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS = {
   recordSec: 8,       // duração máxima de cada gravação
   phaseSec: 60,       // tempo de cada fase (gravar, imitar, responder)
   points: { word: 100, phrase: 150, first: 50, participation: 20, speaker: 30 },
+  free: false,        // tema livre: quem grava escreve a própria palavra
+  theme: '',          // tema fixo do tema livre ('' = sorteia a cada rodada)
 };
 
 const rooms = new Map();
@@ -195,7 +197,7 @@ function nextRound(room, now = Date.now()) {
     clearTimer(room);
     return;
   }
-  const secret = pick(g.mode, room.used);
+  const secret = room.settings.free ? freeSecret(room.settings.theme) : pick(g.mode, room.used);
   if (g.mode === 'telephone') {
     // Corrente com os jogadores conectados, começando por alguém diferente a cada volta
     const live = g.order.filter((pid) => getPlayer(room, pid)?.connected);
@@ -272,10 +274,10 @@ function reroll(room, p) {
   const r = room.game?.round;
   if (!r || r.speakerId !== p.id || r.phase !== 'record' || r.rerolls <= 0) throw new Error('Não dá para trocar agora.');
   r.rerolls--;
-  r.secret = pick(room.game.mode, room.used);
+  r.secret = r.secret.free ? freeSecret(room.settings.theme) : pick(room.game.mode, room.used);
 }
 
-function submitRecording(room, p, { audio, original }) {
+function submitRecording(room, p, { audio, original, text }) {
   const g = room.game;
   const r = g?.round;
   if (!r || room.phase !== 'game') throw new Error('Nenhuma rodada em andamento.');
@@ -284,6 +286,7 @@ function submitRecording(room, p, { audio, original }) {
     if (r.phase !== 'chain' || r.chain[r.step] !== p.id || r.step === r.chain.length - 1 && r.chain.length > 1) {
       throw new Error('Não é a sua vez de gravar.');
     }
+    if (r.secret.free && !r.entries.length) setFreeText(r.secret, text);
     r.entries.push({ pid: p.id, audio: storeAudio(room, p.id, audio, 'chain') });
     advanceChain(room);
     return;
@@ -291,6 +294,7 @@ function submitRecording(room, p, { audio, original }) {
 
   if (r.phase === 'record') {
     if (r.speakerId !== p.id) throw new Error('Não é a sua vez de gravar.');
+    if (r.secret.free) setFreeText(r.secret, text);
     r.audio = storeAudio(room, p.id, audio, 'main');
     r.original = original ? storeAudio(room, p.id, original, 'original') : r.audio;
     r.phase = g.mode === 'reverse' ? 'imitate' : 'answer';
@@ -474,6 +478,7 @@ function viewFor(room, me) {
     mode: room.mode,
     modes: MODES,
     settings: room.settings,
+    themes: THEMES,
     players: room.players.map((p) => ({
       id: p.id, name: p.name, avatar: p.avatar, score: p.score, connected: p.connected, status: statusOf(room, p),
     })),
@@ -484,7 +489,7 @@ function viewFor(room, me) {
   if (room.phase === 'game' && g && g.round) {
     const r = g.round;
     const reveal = r.phase === 'reveal';
-    const gv = { mode: g.mode, roundNum: r.num, totalRounds: g.totalRounds, phase: r.phase, deadline: r.deadline || null };
+    const gv = { mode: g.mode, roundNum: r.num, totalRounds: g.totalRounds, phase: r.phase, deadline: r.deadline || null, theme: r.secret.free ? r.secret.theme : null };
 
     if (g.mode === 'telephone') {
       const last = r.chain.length - 1;
@@ -547,7 +552,7 @@ function canHear(room, p, aid) {
 }
 
 module.exports = {
-  rooms, MODES, AVATARS, VOICES, MAX_PLAYERS,
+  rooms, MODES, AVATARS, THEMES, VOICES, MAX_PLAYERS,
   createRoom, addPlayer, removePlayer, getPlayer, setConnected, connected,
   startGame, reroll, submitRecording, submitAnswer, hostNext, backToLobby,
   viewFor, canHear, similarity, normalize, clearTimer,

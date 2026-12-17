@@ -62,4 +62,20 @@ function pick(mode, used) {
   return { text, type: text.trim().includes(' ') ? 'phrase' : 'word' };
 }
 
-module.exports = { pick, POOLS };
+// Tema livre: quem grava escolhe a própria palavra dentro do tema
+const THEMES = ['Comida', 'Animal', 'Filme ou série', 'Profissão', 'Lugar', 'Objeto da casa', 'Famoso', 'Esporte',
+  'Marca', 'Música', 'Personagem', 'País', 'Fruta', 'Bebida', 'Doce', 'Parte do corpo', 'Brinquedo', 'Meio de transporte'];
+
+function freeSecret(theme) {
+  return { text: '', type: 'word', theme: theme || THEMES[Math.floor(Math.random() * THEMES.length)], free: true };
+}
+
+/** Texto escrito por quem grava: limpo e com tamanho limitado. */
+function setFreeText(secret, text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (t.length < 2) throw new Error('Escreva a palavra que você vai falar.');
+  secret.text = t;
+  secret.type = t.includes(' ') ? 'phrase' : 'word';
+}
+
+module.exports = { pick, POOLS, THEMES, freeSecret, setFreeText };

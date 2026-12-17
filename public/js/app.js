@@ -376,7 +376,7 @@ function bindHome() {
 function shellHTML() {
   const g = S.game;
   let title = 'Lobby';
-  if (S.phase === 'game') title = `${S.modes[g.mode].name} <em>· rodada ${g.roundNum}/${g.totalRounds}</em>`;
+  if (S.phase === 'game') title = `${S.modes[g.mode].name} <em>· rodada ${g.roundNum}/${g.totalRounds}${g.theme ? ' · tema ' + esc(g.theme) : ''}</em>`;
   if (S.phase === 'final') title = 'Resultado final';
   return `
   <header class="top">
@@ -480,6 +480,14 @@ function lobbyHTML() {
         </button>`).join('')}
     </div>
 
+    <h2 class="h">De onde vêm as <span class="cor">palavras</span></h2>
+    <div class="modes">
+      <button class="mode ${s.free ? '' : 'on'}" data-free="0" ${S.isHost ? '' : 'disabled'}><span class="mi">${ICON.reverse}</span><span class="mt">Sorteadas</span><span class="md">O jogo sorteia palavras, frases e trava-línguas.</span></button>
+      <button class="mode ${s.free ? 'on' : ''}" data-free="1" ${S.isHost ? '' : 'disabled'}><span class="mi">${ICON.dub}</span><span class="mt">Tema livre</span><span class="md">Sai um tema (ex.: comida) e quem grava escreve a própria palavra, tipo "batata", e fala.</span></button>
+    </div>
+    ${s.free ? `<div class="card" style="margin-top:12px"><label class="lbl">Tema</label>
+      <select id="themeSel" ${S.isHost ? '' : 'disabled'}><option value="">Sortear um tema a cada rodada</option>${(S.themes || []).map((t) => `<option ${s.theme === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>` : ''}
+
     ${S.isHost ? `
     <details class="card settings">
       <summary>Configurar partida</summary>
@@ -506,6 +514,8 @@ function bindLobby() {
     navigator.clipboard?.writeText(url).then(() => toast('Link copiado!'), () => toast(url));
   };
   document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => emit('setMode', { mode: b.dataset.mode }));
+  document.querySelectorAll('[data-free]').forEach((b) => b.onclick = () => emit('setSettings', { free: b.dataset.free === '1' }));
+  const ts = $('#themeSel'); if (ts) ts.onchange = () => emit('setSettings', { theme: ts.value });
   document.querySelectorAll('[data-set]').forEach((el) => el.onchange = () => emit('setSettings', { [el.dataset.set]: el.value }));
   document.querySelectorAll('[data-pt]').forEach((el) => el.onchange = () => emit('setSettings', { points: { [el.dataset.pt]: el.value } }));
   const st = $('#startBtn');
@@ -531,7 +541,28 @@ function effectBadge(name) {
   return fx ? `<span class="fx">${fx.icon} ${esc(fx.label)}</span>` : '';
 }
 
+/** Tema livre: cartão com o tema e o campo para escrever a própria palavra. */
+function freeHTML(theme, title = 'Tema livre') {
+  return `<div class="secret free"><img class="adesivo" src="img/m/adesivo-cronometro.webp" alt="" width="295" height="360">
+    <div class="small">${esc(title)}</div><div class="secret-text">${esc(theme)}</div>
+    <input id="freeText" maxlength="60" autocomplete="off" placeholder="Escreva sua palavra (ex.: batata)"></div>`;
+}
+/** Lê a palavra do tema livre antes de enviar. Devolve null (e avisa) se estiver vazia. */
+function freeText() {
+  const el = $('#freeText');
+  if (!el) return undefined;
+  const t = el.value.trim();
+  if (t.length < 2) { toast('Escreva a palavra que você falou.'); el.focus(); return null; }
+  return t;
+}
+const sendRecord = async (p) => {
+  const text = freeText();
+  if (text === null) return { ok: false };
+  return emit('record', { ...p, text });
+};
+
 function secretHTML(sec, title = 'Sua frase secreta') {
+  if (!sec?.text) return '';
   return `<div class="secret"><img class="adesivo" src="img/m/adesivo-cronometro.webp" alt="" width="295" height="360"><div class="small">${esc(title)}</div><div class="secret-text">“${esc(sec.text)}”</div></div>`;
 }
 
@@ -567,11 +598,11 @@ function gameHTML() {
       };
       return `<section class="stage">
         <div class="turn">🎙️ Sua vez de gravar!</div>
-        ${secretHTML(g.secret, g.mode === 'reverse' ? 'Fale isto' : 'Frase secreta (só você vê)')}
+        ${g.secret.free ? freeHTML(g.secret.theme, 'Tema · só você vê o que escrever') : secretHTML(g.secret, g.mode === 'reverse' ? 'Fale isto' : 'Frase secreta (só você vê)')}
         ${g.mode === 'dub' ? `<div class="center">Voz: ${effectBadge(g.effect)}</div>` : ''}
         ${g.mode === 'whatword' ? `<div class="center">Efeito que vão ouvir: ${effectBadge(g.effect)}</div>` : ''}
         <p class="tip">${tips[g.mode]}</p>
-        ${g.rerolls > 0 ? `<button class="btn link" id="rerollBtn">🎲 Trocar ${g.secret.type === 'word' ? 'palavra' : 'frase'} (${g.rerolls})</button>` : ''}
+        ${g.rerolls > 0 && !(g.secret.free && S.settings.theme) ? `<button class="btn link" id="rerollBtn">Trocar ${g.secret.free ? 'tema' : g.secret.type === 'word' ? 'palavra' : 'frase'} (${g.rerolls})</button>` : ''}
         <div id="recBox"></div>
       </section>` + hostBar();
     }
@@ -647,7 +678,7 @@ function bindGame() {
     if (g.mode === 'telephone') {
       mountRecorder(box, {
         process: (x) => ({ audio: x, previews: [['Ouvir minha gravação', x]] }),
-        onSend: (p) => emit('record', p),
+        onSend: sendRecord,
       });
     } else if (g.phase === 'record') {
       mountRecorder(box, {
@@ -656,13 +687,13 @@ function bindGame() {
           if (g.mode === 'dub' || g.mode === 'whatword') { const fx = Audio2.applyEffect(x, g.effect); return { audio: fx, original: x, previews: [['Com o efeito', fx], ['Original', x]] }; }
           return { audio: x, previews: [['Ouvir minha gravação', x]] };
         },
-        onSend: (p) => emit('record', p),
+        onSend: sendRecord,
       });
     } else if (g.phase === 'imitate') {
       mountRecorder(box, {
         hint: 'Toque e imite o som invertido!',
         process: (x) => { const r = Audio2.reverse(x); return { audio: x, original: r, previews: [['Minha imitação', x], ['Minha imitação ao contrário', r]] }; },
-        onSend: (p) => emit('record', p),
+        onSend: sendRecord,
       });
     }
   }
@@ -773,7 +804,7 @@ function telephoneHTML() {
   }
   return `<section class="stage">${live}
     <div class="turn">🎙️ Sua vez!</div>
-    ${g.secret ? secretHTML(g.secret, 'Grave esta frase') : `<div class="center">${playBtn(g.listen, 'Ouvir o que chegou até você', 'big')}</div><p class="tip">Repita <b>do jeito que você entendeu</b>. Você não vai ver o texto!</p>`}
+    ${g.secret?.free ? freeHTML(g.secret.theme, 'Tema · escreva a frase que vai começar a corrente') : g.secret ? secretHTML(g.secret, 'Grave esta frase') : `<div class="center">${playBtn(g.listen, 'Ouvir o que chegou até você', 'big')}</div><p class="tip">Repita <b>do jeito que você entendeu</b>. Você não vai ver o texto!</p>`}
     <div id="recBox"></div>
   </section>`;
 }

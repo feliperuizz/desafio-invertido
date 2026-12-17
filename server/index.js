@@ -20,7 +20,7 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'microphone=(self)');
   next();
 });
-app.get('/api/words', (req, res) => res.json(require('./words').POOLS));
+app.get('/api/words', (req, res) => { const W = require('./words'); res.json({ ...W.POOLS, themes: W.THEMES }); });
 app.get('/health', (req, res) => res.json({ ok: true, rooms: G.rooms.size }));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   maxAge: '1h',
@@ -111,7 +111,7 @@ io.on('connection', (socket) => {
     room.mode = mode;
   }));
 
-  socket.on('setSettings', act(({ rounds, recordSec, phaseSec, points }) => {
+  socket.on('setSettings', act(({ rounds, recordSec, phaseSec, points, free, theme }) => {
     needHost();
     if (room.phase !== 'lobby') throw new Error('Espere a partida terminar.');
     const s = room.settings;
@@ -119,6 +119,8 @@ io.on('connection', (socket) => {
     if (rounds !== undefined) s.rounds = clamp(rounds, 1, 3, 1);
     if (recordSec !== undefined) s.recordSec = clamp(recordSec, 3, 15, 8);
     if (phaseSec !== undefined) s.phaseSec = clamp(phaseSec, 20, 180, 60);
+    if (free !== undefined) s.free = !!free;
+    if (theme !== undefined) s.theme = G.THEMES.includes(theme) ? theme : '';
     if (points) for (const k of Object.keys(s.points)) if (points[k] !== undefined) s.points[k] = clamp(points[k], 0, 1000, s.points[k]);
   }));
 
@@ -136,10 +138,10 @@ io.on('connection', (socket) => {
   socket.on('lobby', act(() => { needHost(); G.backToLobby(room); }));
   socket.on('reroll', act(() => { needRoom(); G.reroll(room, me); }));
 
-  socket.on('record', act(({ audio, original }) => {
+  socket.on('record', act(({ audio, original, text }) => {
     needRoom();
     const toBuf = (x) => (x ? Buffer.from(x) : null);
-    G.submitRecording(room, me, { audio: toBuf(audio), original: toBuf(original) });
+    G.submitRecording(room, me, { audio: toBuf(audio), original: toBuf(original), text });
   }));
 
   socket.on('answer', act(({ text, rating }) => { needRoom(); G.submitAnswer(room, me, { text, rating }); }));
