@@ -1,0 +1,25 @@
+[Unit]
+Description=Desafio Invertido (jogo multiplayer de audio)
+After=network.target
+
+[Service]
+Type=simple
+User=desafio
+Group=desafio
+WorkingDirectory=__APP__
+Environment=NODE_ENV=production
+Environment=PORT=__PORT__
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node __APP__/server/index.js
+Restart=always
+RestartSec=2
+# A VM tem 1 GB: limita o jogo para nunca sufocar o AgroClima e o PetMed
+MemoryMax=300M
+Environment=NODE_OPTIONS=--max-old-space-size=200
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
